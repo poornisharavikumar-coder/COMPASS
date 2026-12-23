@@ -47,6 +47,13 @@
       width: 20,
       height: 34,
     },
+    sample: {
+      x: 0.48,
+      y: 12,
+      radius: 11,
+      points: 250,
+      collectedCount: 0,
+    },
   };
 
   const viewport = {
@@ -133,6 +140,8 @@
     state.explorer.facing = 1;
     state.explorer.grounded = true;
     state.explorer.stride = 0;
+    state.sample.collectedCount = 0;
+    spawnSample();
     ensureTargets();
     updateHud();
     overlay.classList.add("hidden");
@@ -236,6 +245,31 @@
     };
   }
 
+  function spawnSample() {
+    // Place the volcanic sample along the accessible lower chamber floor
+    let candidate = (Math.random() * 1.44) - 0.72;
+    if (Math.abs(candidate - state.explorer.x) < 0.28) {
+      candidate = state.explorer.x >= 0 ? -0.58 : 0.58;
+    }
+    state.sample.x = candidate;
+    state.sample.y = 8 + Math.random() * 18;
+  }
+
+  function getSampleRect() {
+    const mainPlat = getPlatforms()[3];
+    const s = state.sample;
+    const cx = mainPlat.x + mainPlat.w * 0.5 + s.x * (mainPlat.w * 0.48);
+    const cy = mainPlat.y - s.y - s.radius;
+    return {
+      x: cx - s.radius,
+      y: cy - s.radius,
+      w: s.radius * 2,
+      h: s.radius * 2,
+      cx,
+      cy,
+    };
+  }
+
   function update(dt) {
     state.waveClock += dt;
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.4);
@@ -278,6 +312,17 @@
       }
 
       ex.grounded = ex.y <= 0.5;
+
+      // Check if explorer collects the glowing volcanic sample
+      const exRect = getExplorerRect(ex.x, ex.y);
+      const sampleRect = getSampleRect();
+      if (rectsOverlap(exRect, sampleRect)) {
+        state.score += state.sample.points;
+        state.sample.collectedCount += 1;
+        state.flash = 0.42;
+        state.wave = 1 + Math.floor(state.score / 500);
+        spawnSample();
+      }
 
       state.timeLeft -= dt;
       if (state.timeLeft <= 0) {
@@ -490,6 +535,42 @@
       ctx.lineTo(p.x + p.w - 2, p.y + 1);
       ctx.stroke();
     }
+
+    // Draw glowing volcanic sample crystal for the explorer to collect
+    const sampleRect = getSampleRect();
+    const sBob = Math.sin(state.waveClock * 4.2) * 4;
+    const sx = sampleRect.cx;
+    const sy = sampleRect.cy + sBob;
+    const sr = state.sample.radius;
+    const sGlow = 0.7 + Math.sin(state.waveClock * 6) * 0.25;
+
+    const aura = ctx.createRadialGradient(sx, sy, 2, sx, sy, sr * 2.5);
+    aura.addColorStop(0, `rgba(255, 220, 110, ${sGlow * 0.9})`);
+    aura.addColorStop(0.5, `rgba(255, 92, 24, ${sGlow * 0.55})`);
+    aura.addColorStop(1, "rgba(255, 60, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Faceted volcanic crystal
+    ctx.fillStyle = "#ff6a1a";
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - sr * 1.15);
+    ctx.lineTo(sx + sr * 0.85, sy);
+    ctx.lineTo(sx, sy + sr * 1.15);
+    ctx.lineTo(sx - sr * 0.85, sy);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#ffe082";
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - sr * 0.7);
+    ctx.lineTo(sx + sr * 0.4, sy - sr * 0.05);
+    ctx.lineTo(sx, sy + sr * 0.45);
+    ctx.lineTo(sx - sr * 0.35, sy - sr * 0.05);
+    ctx.closePath();
+    ctx.fill();
 
     // Draw visible explorer character standing on the main lower walking platform
     const mainPlat = platforms[3];
