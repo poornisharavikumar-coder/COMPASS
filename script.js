@@ -27,6 +27,13 @@
     lastPointerX: 0,
     flash: 0,
     waveClock: 0,
+    embers: Array.from({ length: 34 }, () => ({
+      angle: Math.random() * 360,
+      y: Math.random(),
+      speed: 0.08 + Math.random() * 0.16,
+      size: 1.2 + Math.random() * 2.2,
+      drift: (Math.random() - 0.5) * 6,
+    })),
   };
 
   let width = 0;
@@ -132,6 +139,15 @@
       state.targets.splice(bestIndex, 1);
       state.wave = 1 + Math.floor(state.score / 500);
       ensureTargets();
+      for (const e of state.embers) {
+        e.y -= e.speed * dt;
+        e.angle = wrapAngle(e.angle + e.drift * dt);
+        if (e.y < 0) {
+          e.y = 1;
+          e.angle = Math.random() * 360;
+        }
+      }
+
       updateHud();
     }
   }
@@ -148,7 +164,16 @@
       state.timeLeft -= dt;
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
-        updateHud();
+        for (const e of state.embers) {
+        e.y -= e.speed * dt;
+        e.angle = wrapAngle(e.angle + e.drift * dt);
+        if (e.y < 0) {
+          e.y = 1;
+          e.angle = Math.random() * 360;
+        }
+      }
+
+      updateHud();
         endGame();
         return;
       }
@@ -161,6 +186,15 @@
         state.pings[i].r += 260 * dt;
         state.pings[i].alpha -= 1.8 * dt;
         if (state.pings[i].alpha <= 0) state.pings.splice(i, 1);
+      }
+
+      for (const e of state.embers) {
+        e.y -= e.speed * dt;
+        e.angle = wrapAngle(e.angle + e.drift * dt);
+        if (e.y < 0) {
+          e.y = 1;
+          e.angle = Math.random() * 360;
+        }
       }
 
       updateHud();
@@ -180,39 +214,101 @@
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.clip();
 
-    // Sky gradient
+    // Smoky volcanic sky gradient
     const skyGrad = ctx.createLinearGradient(0, cy - radius, 0, horizonY);
-    skyGrad.addColorStop(0, "#0b2230");
-    skyGrad.addColorStop(0.65, "#194352");
-    skyGrad.addColorStop(1, "#2f6b73");
+    skyGrad.addColorStop(0, "#0b0506");
+    skyGrad.addColorStop(0.55, "#260c09");
+    skyGrad.addColorStop(0.85, "#4d170c");
+    skyGrad.addColorStop(1, "#7c2610");
     ctx.fillStyle = skyGrad;
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius + horizonY - cy);
 
-    // Sea gradient
+    // Distant volcanic mountain range (parallax with heading)
+    const drawPeak = (peakAngle, peakWidth, peakHeight, color, hasLava) => {
+      const diff = signedAngleDiff(peakAngle, state.heading);
+      if (Math.abs(diff) > FOV * 0.85) return;
+      const px = cx + (diff / (FOV * 0.5)) * radius;
+      const halfW = (peakWidth / (FOV * 0.5)) * radius;
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(px - halfW, horizonY + 8);
+      ctx.lineTo(px - halfW * 0.16, horizonY - peakHeight);
+      ctx.lineTo(px + halfW * 0.16, horizonY - peakHeight);
+      ctx.lineTo(px + halfW, horizonY + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      if (hasLava) {
+        // Glowing caldera rim
+        const glow = 0.75 + Math.sin(state.waveClock * 4.5) * 0.2;
+        const rimGrad = ctx.createRadialGradient(
+          px, horizonY - peakHeight, 4,
+          px, horizonY - peakHeight, halfW * 0.45
+        );
+        rimGrad.addColorStop(0, `rgba(255, 195, 70, ${glow})`);
+        rimGrad.addColorStop(0.5, `rgba(255, 78, 22, ${glow * 0.5})`);
+        rimGrad.addColorStop(1, "rgba(255, 50, 0, 0)");
+        ctx.fillStyle = rimGrad;
+        ctx.beginPath();
+        ctx.arc(px, horizonY - peakHeight, halfW * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lava rivers flowing down the slope
+        ctx.strokeStyle = `rgba(255, 120, 32, ${0.85})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(px - 6, horizonY - peakHeight + 4);
+        ctx.quadraticCurveTo(px - halfW * 0.22, horizonY - peakHeight * 0.45, px - halfW * 0.35, horizonY + 4);
+        ctx.moveTo(px + 8, horizonY - peakHeight + 4);
+        ctx.quadraticCurveTo(px + halfW * 0.18, horizonY - peakHeight * 0.5, px + halfW * 0.42, horizonY + 4);
+        ctx.stroke();
+      }
+    };
+
+    drawPeak(15, 28, radius * 0.34, "#1b0b0a", false);
+    drawPeak(65, 36, radius * 0.48, "#140807", true);
+    drawPeak(140, 30, radius * 0.3, "#1d0c0a", false);
+    drawPeak(210, 42, radius * 0.52, "#120706", true);
+    drawPeak(300, 32, radius * 0.38, "#1a0a09", false);
+
+    // Molten magma basin
     const seaGrad = ctx.createLinearGradient(0, horizonY, 0, cy + radius);
-    seaGrad.addColorStop(0, "#103b45");
-    seaGrad.addColorStop(0.5, "#09262e");
-    seaGrad.addColorStop(1, "#041217");
+    seaGrad.addColorStop(0, "#471409");
+    seaGrad.addColorStop(0.35, "#260a07");
+    seaGrad.addColorStop(1, "#0d0404");
     ctx.fillStyle = seaGrad;
     ctx.fillRect(cx - radius, horizonY, radius * 2, radius * 1.1);
 
-    // Subtle animated sea lines
-    ctx.strokeStyle = "rgba(94, 242, 182, 0.14)";
-    ctx.lineWidth = 1.5;
+    // Glowing magma cracks / ripples
+    ctx.strokeStyle = "rgba(255, 122, 36, 0.32)";
+    ctx.lineWidth = 1.8;
     for (let i = 0; i < 6; i++) {
       const y = horizonY + 18 + i * 28;
       ctx.beginPath();
       for (let x = cx - radius; x <= cx + radius; x += 24) {
-        const waveOffset = Math.sin((x * 0.02) + state.waveClock * (1.2 + i * 0.15) + i) * 3;
+        const waveOffset = Math.sin((x * 0.022) + state.waveClock * (1.1 + i * 0.15) + i) * 3.5;
         if (x === cx - radius) ctx.moveTo(x, y + waveOffset);
         else ctx.lineTo(x, y + waveOffset);
       }
       ctx.stroke();
     }
 
-    // Distant horizon line
-    ctx.strokeStyle = "rgba(201, 161, 90, 0.45)";
-    ctx.lineWidth = 1;
+    // Rising embers across the viewport
+    for (const e of state.embers) {
+      const diff = signedAngleDiff(e.angle, state.heading);
+      if (Math.abs(diff) > FOV * 0.6) continue;
+      const ex = cx + (diff / (FOV * 0.5)) * radius;
+      const ey = (cy - radius) + e.y * (radius * 2);
+      ctx.fillStyle = "rgba(255, 180, 70, 0.65)";
+      ctx.beginPath();
+      ctx.arc(ex, ey, e.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant volcanic horizon line
+    ctx.strokeStyle = "rgba(255, 130, 48, 0.6)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(cx - radius, horizonY);
     ctx.lineTo(cx + radius, horizonY);
@@ -240,14 +336,14 @@
 
         // Superstructure
         ctx.fillRect(x - 8 * scale, y - 10 * scale, 14 * scale, 10 * scale);
-        ctx.fillStyle = "#5ef2b6";
+        ctx.fillStyle = "#ff9a3c";
         ctx.fillRect(x - 2 * scale, y - 14 * scale, 3 * scale, 4 * scale);
       } else {
-        // Signal beacon
-        ctx.fillStyle = "#d7b16a";
+        // Thermal vent beacon
+        ctx.fillStyle = "#d4894a";
         ctx.fillRect(x - 5 * scale, y - 14 * scale, 10 * scale, 18 * scale);
         const pulse = 0.6 + Math.sin(state.waveClock * 6) * 0.4;
-        ctx.fillStyle = `rgba(94, 242, 182, ${pulse})`;
+        ctx.fillStyle = `rgba(255, 110, 40, ${pulse})`;
         ctx.beginPath();
         ctx.arc(x, y - 18 * scale, 5 * scale, 0, Math.PI * 2);
         ctx.fill();
@@ -256,7 +352,7 @@
 
     // Ping shockwaves
     for (const p of state.pings) {
-      ctx.strokeStyle = `rgba(94, 242, 182, ${Math.max(0, p.alpha)})`;
+      ctx.strokeStyle = `rgba(255, 154, 60, ${Math.max(0, p.alpha)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, p.r, 0, Math.PI * 2);
@@ -265,12 +361,12 @@
 
     // Hit flash
     if (state.flash > 0) {
-      ctx.fillStyle = `rgba(94, 242, 182, ${state.flash * 0.25})`;
+      ctx.fillStyle = `rgba(255, 140, 50, ${state.flash * 0.25})`;
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
     }
 
     // Crosshair reticle
-    ctx.strokeStyle = "rgba(94, 242, 182, 0.78)";
+    ctx.strokeStyle = "rgba(255, 168, 76, 0.85)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(cx - radius * 0.85, cy);
@@ -311,14 +407,14 @@
 
     ctx.restore();
 
-    // Outer brass periscope bezel
-    ctx.strokeStyle = "#c9a15a";
+    // Outer charred bronze periscope bezel
+    ctx.strokeStyle = "#d4894a";
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(201, 161, 90, 0.3)";
+    ctx.strokeStyle = "rgba(255, 110, 40, 0.3)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 10, 0, Math.PI * 2);

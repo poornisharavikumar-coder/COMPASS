@@ -1,11 +1,12 @@
 :root {
-  --bg: #071319;
-  --panel: rgba(8, 22, 29, 0.88);
-  --brass: #c9a15a;
-  --brass-dim: rgba(201, 161, 90, 0.35);
-  --signal: #5ef2b6;
-  --text: #e8f1ee;
-  --muted: #91aaa8;
+  --bg: #0c0606;
+  --panel: rgba(20, 9, 8, 0.9);
+  --brass: #d4894a;
+  --brass-dim: rgba(212, 137, 74, 0.38);
+  --signal: #ff9a3c;
+  --lava: #ff471a;
+  --text: #f7eae2;
+  --muted: #b89a8c;
 }
 
 * {
@@ -29,7 +30,7 @@ body {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: radial-gradient(circle at center, #0d2630 0%, #061015 70%, #020709 100%);
+  background: radial-gradient(circle at center, #2a0f0a 0%, #110706 65%, #070303 100%);
 }
 
 #gameCanvas {
@@ -55,7 +56,7 @@ body {
   padding: 8px 12px;
   border: 1px solid var(--brass-dim);
   border-radius: 6px;
-  background: rgba(5, 16, 21, 0.72);
+  background: rgba(18, 7, 6, 0.78);
   backdrop-filter: blur(4px);
   display: flex;
   flex-direction: column;
@@ -137,7 +138,7 @@ kbd {
   padding: 2px 6px;
   border: 1px solid var(--brass-dim);
   border-radius: 4px;
-  background: rgba(201, 161, 90, 0.12);
+  background: rgba(212, 137, 74, 0.14);
   color: var(--brass);
   font-family: "Consolas", monospace;
   font-size: 11px;
@@ -146,8 +147,8 @@ kbd {
 .btn-primary {
   appearance: none;
   border: 1px solid var(--brass);
-  background: linear-gradient(180deg, #d7b16a 0%, #a9813d 100%);
-  color: #0b1418;
+  background: linear-gradient(180deg, #ff9a3c 0%, #d94c1a 100%);
+  color: #140806;
   font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.06em;
