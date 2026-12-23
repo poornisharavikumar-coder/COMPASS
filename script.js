@@ -148,7 +148,9 @@
     state.explorer.grounded = true;
     state.explorer.stride = 0;
     state.sample.collectedCount = 0;
-    spawnSample();
+    // Easy Level 1: place the first glowing sample right on the safe walking platform
+    state.sample.x = 0.42;
+    state.sample.y = 8;
     ensureTargets();
     updateHud();
     overlay.classList.add("hidden");
@@ -356,8 +358,9 @@
       ex.grounded = ex.y <= 0.5;
 
       state.timeLeft -= dt;
-      // Gradually build volcanic activity during gameplay (slightly faster on higher waves)
-      state.activity = Math.min(100, state.activity + (1.6 + (state.wave - 1) * 0.35) * dt);
+      // Gradually build volcanic activity (gentle pace on easy Level 1)
+      const activityRate = state.sample.collectedCount === 0 ? 0.8 : 1.6 + (state.wave - 1) * 0.35;
+      state.activity = Math.min(100, state.activity + activityRate * dt);
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
         for (const e of state.embers) {
@@ -781,6 +784,23 @@
       ctx.textAlign = "center";
       ctx.fillStyle = `rgba(255, 224, 130, ${Math.max(0, pop.alpha)})`;
       ctx.fillText(pop.text, pop.x, pop.y);
+    }
+
+    // Easy Level 1 objective hint inside the safe room
+    if (state.running && state.sample.collectedCount === 0) {
+      const hintY = cy - radius + 62;
+      const text = "LEVEL 1 • SAFE ROOM: Collect the glowing sample [E]";
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(18, 7, 6, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 178, hintY - 12, 356, 20, 5);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 154, 60, 0.55)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#ffe082";
+      ctx.fillText(text, cx, hintY + 2);
     }
 
     // Crosshair reticle
