@@ -270,6 +270,24 @@
     };
   }
 
+  function isNearSample() {
+    const exRect = getExplorerRect(state.explorer.x, state.explorer.y);
+    const sampleRect = getSampleRect();
+    const dx = (exRect.x + exRect.w * 0.5) - sampleRect.cx;
+    const dy = (exRect.y + exRect.h * 0.5) - sampleRect.cy;
+    return Math.hypot(dx, dy) <= 58;
+  }
+
+  function collectSample() {
+    if (!state.running || !isNearSample()) return;
+    state.score += state.sample.points;
+    state.sample.collectedCount += 1;
+    state.flash = 0.42;
+    state.wave = 1 + Math.floor(state.score / 500);
+    spawnSample();
+    updateHud();
+  }
+
   function update(dt) {
     state.waveClock += dt;
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.4);
@@ -312,17 +330,6 @@
       }
 
       ex.grounded = ex.y <= 0.5;
-
-      // Check if explorer collects the glowing volcanic sample
-      const exRect = getExplorerRect(ex.x, ex.y);
-      const sampleRect = getSampleRect();
-      if (rectsOverlap(exRect, sampleRect)) {
-        state.score += state.sample.points;
-        state.sample.collectedCount += 1;
-        state.flash = 0.42;
-        state.wave = 1 + Math.floor(state.score / 500);
-        spawnSample();
-      }
 
       state.timeLeft -= dt;
       if (state.timeLeft <= 0) {
@@ -572,6 +579,21 @@
     ctx.closePath();
     ctx.fill();
 
+    // Prompt badge when explorer is close enough to press E
+    if (state.running && isNearSample()) {
+      ctx.font = "bold 11px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(18, 7, 6, 0.85)";
+      ctx.beginPath();
+      ctx.roundRect(sx - 38, sy - sr * 2.9, 76, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#ff9a3c";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#ffe082";
+      ctx.fillText("[E] Collect", sx, sy - sr * 2.9 + 12.5);
+    }
+
     // Draw visible explorer character standing on the main lower walking platform
     const mainPlat = platforms[3];
     const ex = state.explorer;
@@ -809,6 +831,9 @@
     if (e.code === "ArrowDown" || e.code === "KeyS") state.keys.down = true;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)) {
       e.preventDefault();
+    }
+    if (e.code === "KeyE" && state.running) {
+      collectSample();
     }
     if (e.code === "Space" || e.code === "Enter") {
       if (state.running) {
