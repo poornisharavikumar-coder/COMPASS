@@ -1,0 +1,379 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const headingValue = document.getElementById("headingValue");
+  const scoreValue = document.getElementById("scoreValue");
+  const timeValue = document.getElementById("timeValue");
+  const waveValue = document.getElementById("waveValue");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayDesc = document.getElementById("overlayDesc");
+  const startBtn = document.getElementById("startBtn");
+
+  const FOV = 100; // degrees visible across the periscope lens
+  const GAME_DURATION = 60;
+
+  const state = {
+    running: false,
+    heading: 0, // 0..360
+    score: 0,
+    timeLeft: GAME_DURATION,
+    wave: 1,
+    targets: [],
+    pings: [],
+    keys: { left: false, right: false },
+    dragging: false,
+    lastPointerX: 0,
+    flash: 0,
+    waveClock: 0,
+  };
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let lastTime = 0;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function wrapAngle(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  function signedAngleDiff(a, b) {
+    let diff = wrapAngle(a) - wrapAngle(b);
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    return diff;
+  }
+
+  function cardinalFor(deg) {
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return dirs[Math.round(wrapAngle(deg) / 45) % 8];
+  }
+
+  function spawnTarget() {
+    const kind = Math.random() < 0.72 ? "vessel" : "beacon";
+    const speedBase = 4 + state.wave * 1.6;
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    state.targets.push({
+      id: Math.random().toString(36).slice(2),
+      angle: Math.random() * 360,
+      speed: dir * (speedBase + Math.random() * 5),
+      kind,
+      distance: 0.45 + Math.random() * 0.45, // 0..1 horizon scale
+      locked: false,
+      points: kind === "beacon" ? 150 : 100,
+    });
+  }
+
+  function ensureTargets() {
+    const desired = Math.min(3 + state.wave, 8);
+    while (state.targets.length < desired) {
+      spawnTarget();
+    }
+  }
+
+  function resetGame() {
+    state.running = true;
+    state.heading = 0;
+    state.score = 0;
+    state.timeLeft = GAME_DURATION;
+    state.wave = 1;
+    state.targets = [];
+    state.pings = [];
+    state.flash = 0;
+    ensureTargets();
+    updateHud();
+    overlay.classList.add("hidden");
+  }
+
+  function endGame() {
+    state.running = false;
+    overlayTitle.textContent = "Watch Complete";
+    overlayDesc.textContent = `Final score: ${state.score} points across wave ${state.wave}. Ready for another sweep?`;
+    startBtn.textContent = "Restart Periscope";
+    overlay.classList.remove("hidden");
+  }
+
+  function updateHud() {
+    const h = Math.round(wrapAngle(state.heading)) % 360;
+    headingValue.textContent = `${String(h).padStart(3, "0")}° ${cardinalFor(h)}`;
+    scoreValue.textContent = String(state.score);
+    timeValue.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    waveValue.textContent = String(state.wave);
+  }
+
+  function triggerPing() {
+    if (!state.running) return;
+    state.pings.push({ r: 10, alpha: 0.9 });
+
+    let bestIndex = -1;
+    let bestDiff = 7; // hit window in degrees
+    state.targets.forEach((t, i) => {
+      const diff = Math.abs(signedAngleDiff(t.angle, state.heading));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIndex = i;
+      }
+    });
+
+    if (bestIndex >= 0) {
+      const hit = state.targets[bestIndex];
+      state.score += hit.points;
+      state.flash = 0.35;
+      state.targets.splice(bestIndex, 1);
+      state.wave = 1 + Math.floor(state.score / 500);
+      ensureTargets();
+      updateHud();
+    }
+  }
+
+  function update(dt) {
+    state.waveClock += dt;
+    if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.4);
+
+    if (state.running) {
+      const turnSpeed = 95;
+      if (state.keys.left) state.heading = wrapAngle(state.heading - turnSpeed * dt);
+      if (state.keys.right) state.heading = wrapAngle(state.heading + turnSpeed * dt);
+
+      state.timeLeft -= dt;
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        updateHud();
+        endGame();
+        return;
+      }
+
+      for (const t of state.targets) {
+        t.angle = wrapAngle(t.angle + t.speed * dt);
+      }
+
+      for (let i = state.pings.length - 1; i >= 0; i--) {
+        state.pings[i].r += 260 * dt;
+        state.pings[i].alpha -= 1.8 * dt;
+        if (state.pings[i].alpha <= 0) state.pings.splice(i, 1);
+      }
+
+      updateHud();
+    }
+  }
+
+  function drawScene() {
+    const cx = width / 2;
+    const cy = height / 2;
+    const radius = Math.min(width, height) * 0.43;
+    const horizonY = cy + radius * 0.04;
+
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Sky gradient
+    const skyGrad = ctx.createLinearGradient(0, cy - radius, 0, horizonY);
+    skyGrad.addColorStop(0, "#0b2230");
+    skyGrad.addColorStop(0.65, "#194352");
+    skyGrad.addColorStop(1, "#2f6b73");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius + horizonY - cy);
+
+    // Sea gradient
+    const seaGrad = ctx.createLinearGradient(0, horizonY, 0, cy + radius);
+    seaGrad.addColorStop(0, "#103b45");
+    seaGrad.addColorStop(0.5, "#09262e");
+    seaGrad.addColorStop(1, "#041217");
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(cx - radius, horizonY, radius * 2, radius * 1.1);
+
+    // Subtle animated sea lines
+    ctx.strokeStyle = "rgba(94, 242, 182, 0.14)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      const y = horizonY + 18 + i * 28;
+      ctx.beginPath();
+      for (let x = cx - radius; x <= cx + radius; x += 24) {
+        const waveOffset = Math.sin((x * 0.02) + state.waveClock * (1.2 + i * 0.15) + i) * 3;
+        if (x === cx - radius) ctx.moveTo(x, y + waveOffset);
+        else ctx.lineTo(x, y + waveOffset);
+      }
+      ctx.stroke();
+    }
+
+    // Distant horizon line
+    ctx.strokeStyle = "rgba(201, 161, 90, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, horizonY);
+    ctx.lineTo(cx + radius, horizonY);
+    ctx.stroke();
+
+    // Targets in FOV
+    for (const t of state.targets) {
+      const diff = signedAngleDiff(t.angle, state.heading);
+      if (Math.abs(diff) > FOV * 0.6) continue;
+
+      const x = cx + (diff / (FOV * 0.5)) * radius;
+      const scale = 0.65 + (1 - t.distance) * 0.7;
+      const y = horizonY - (t.kind === "beacon" ? 12 : 4);
+
+      if (t.kind === "vessel") {
+        // Hull
+        ctx.fillStyle = "#0b1a1f";
+        ctx.beginPath();
+        ctx.moveTo(x - 22 * scale, y);
+        ctx.lineTo(x + 22 * scale, y);
+        ctx.lineTo(x + 15 * scale, y + 9 * scale);
+        ctx.lineTo(x - 16 * scale, y + 9 * scale);
+        ctx.closePath();
+        ctx.fill();
+
+        // Superstructure
+        ctx.fillRect(x - 8 * scale, y - 10 * scale, 14 * scale, 10 * scale);
+        ctx.fillStyle = "#5ef2b6";
+        ctx.fillRect(x - 2 * scale, y - 14 * scale, 3 * scale, 4 * scale);
+      } else {
+        // Signal beacon
+        ctx.fillStyle = "#d7b16a";
+        ctx.fillRect(x - 5 * scale, y - 14 * scale, 10 * scale, 18 * scale);
+        const pulse = 0.6 + Math.sin(state.waveClock * 6) * 0.4;
+        ctx.fillStyle = `rgba(94, 242, 182, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(x, y - 18 * scale, 5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Ping shockwaves
+    for (const p of state.pings) {
+      ctx.strokeStyle = `rgba(94, 242, 182, ${Math.max(0, p.alpha)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Hit flash
+    if (state.flash > 0) {
+      ctx.fillStyle = `rgba(94, 242, 182, ${state.flash * 0.25})`;
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
+
+    // Crosshair reticle
+    ctx.strokeStyle = "rgba(94, 242, 182, 0.78)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - radius * 0.85, cy);
+    ctx.lineTo(cx - 24, cy);
+    ctx.moveTo(cx + 24, cy);
+    ctx.lineTo(cx + radius * 0.85, cy);
+    ctx.moveTo(cx, cy - radius * 0.85);
+    ctx.lineTo(cx, cy - 24);
+    ctx.moveTo(cx, cy + 24);
+    ctx.lineTo(cx, cy + radius * 0.85);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Inner compass tick strip
+    ctx.font = "11px Consolas, monospace";
+    ctx.textAlign = "center";
+    const startDeg = Math.floor((state.heading - FOV * 0.5) / 10) * 10;
+    for (let deg = startDeg; deg <= state.heading + FOV * 0.5; deg += 10) {
+      const diff = signedAngleDiff(deg, state.heading);
+      const x = cx + (diff / (FOV * 0.5)) * radius;
+      const major = wrapAngle(deg) % 30 === 0;
+      const tickTop = cy - radius + 14;
+      ctx.strokeStyle = major ? "rgba(201, 161, 90, 0.9)" : "rgba(201, 161, 90, 0.45)";
+      ctx.beginPath();
+      ctx.moveTo(x, tickTop);
+      ctx.lineTo(x, tickTop + (major ? 14 : 8));
+      ctx.stroke();
+
+      if (major) {
+        const label = wrapAngle(deg) % 90 === 0 ? cardinalFor(deg) : String(wrapAngle(deg));
+        ctx.fillStyle = "rgba(232, 241, 238, 0.85)";
+        ctx.fillText(label, x, tickTop + 28);
+      }
+    }
+
+    ctx.restore();
+
+    // Outer brass periscope bezel
+    ctx.strokeStyle = "#c9a15a";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(201, 161, 90, 0.3)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 10, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function loop(timestamp) {
+    const dt = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
+    lastTime = timestamp;
+    update(dt);
+    drawScene();
+    requestAnimationFrame(loop);
+  }
+
+  // Input handlers
+  window.addEventListener("resize", resize);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = true;
+    if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = true;
+    if (e.code === "Space" || e.code === "Enter") {
+      if (state.running) {
+        e.preventDefault();
+        triggerPing();
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = false;
+    if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = false;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!state.running) return;
+    state.dragging = true;
+    state.lastPointerX = e.clientX;
+    triggerPing();
+  });
+
+  window.addEventListener("pointermove", (e) => {
+    if (!state.running || !state.dragging) return;
+    const dx = e.clientX - state.lastPointerX;
+    state.lastPointerX = e.clientX;
+    state.heading = wrapAngle(state.heading - dx * 0.25);
+  });
+
+  window.addEventListener("pointerup", () => {
+    state.dragging = false;
+  });
+
+  startBtn.addEventListener("click", resetGame);
+
+  resize();
+  ensureTargets();
+  updateHud();
+  requestAnimationFrame(loop);
+})();

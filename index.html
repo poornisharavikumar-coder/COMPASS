@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Compass Periscope G0657</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="gameCanvas" aria-label="Compass Periscope G0657 game canvas"></canvas>
+
+    <div id="hud" class="hud" aria-live="polite">
+      <div class="hud-chip">
+        <span class="label">HEADING</span>
+        <span id="headingValue" class="value">000° N</span>
+      </div>
+      <div class="hud-chip">
+        <span class="label">SCORE</span>
+        <span id="scoreValue" class="value">0</span>
+      </div>
+      <div class="hud-chip">
+        <span class="label">TIME</span>
+        <span id="timeValue" class="value">60s</span>
+      </div>
+      <div class="hud-chip">
+        <span class="label">WAVE</span>
+        <span id="waveValue" class="value">1</span>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="panel">
+        <p class="eyebrow">SECTOR G0657</p>
+        <h1 id="overlayTitle">Compass Periscope</h1>
+        <p id="overlayDesc" class="desc">
+          Sweep the 360° horizon, center contacts inside the reticle, and ping them before time runs out.
+        </p>
+        <div class="controls-hint">
+          <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> Rotate</span>
+          <span><kbd>Space</kbd> / Click Ping</span>
+        </div>
+        <button id="startBtn" class="btn-primary" type="button">Launch Periscope</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

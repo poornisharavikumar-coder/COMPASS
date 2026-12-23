@@ -1,0 +1,168 @@
+:root {
+  --bg: #071319;
+  --panel: rgba(8, 22, 29, 0.88);
+  --brass: #c9a15a;
+  --brass-dim: rgba(201, 161, 90, 0.35);
+  --signal: #5ef2b6;
+  --text: #e8f1ee;
+  --muted: #91aaa8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #0d2630 0%, #061015 70%, #020709 100%);
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.hud {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.hud-chip {
+  min-width: 96px;
+  padding: 8px 12px;
+  border: 1px solid var(--brass-dim);
+  border-radius: 6px;
+  background: rgba(5, 16, 21, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hud-chip .label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--brass);
+}
+
+.hud-chip .value {
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--signal);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 9, 12, 0.62);
+  backdrop-filter: blur(4px);
+  z-index: 20;
+  transition: opacity 0.2s ease;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel {
+  width: min(92vw, 420px);
+  padding: 28px 26px;
+  border: 1px solid var(--brass-dim);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--brass);
+  margin-bottom: 6px;
+}
+
+.panel h1 {
+  font-size: 28px;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
+.desc {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-bottom: 18px;
+}
+
+.controls-hint {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text);
+  margin-bottom: 22px;
+}
+
+kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--brass-dim);
+  border-radius: 4px;
+  background: rgba(201, 161, 90, 0.12);
+  color: var(--brass);
+  font-family: "Consolas", monospace;
+  font-size: 11px;
+}
+
+.btn-primary {
+  appearance: none;
+  border: 1px solid var(--brass);
+  background: linear-gradient(180deg, #d7b16a 0%, #a9813d 100%);
+  color: #0b1418;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 11px 22px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
+}
