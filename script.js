@@ -27,6 +27,9 @@
     targets: [],
     pings: [],
     popups: [],
+    hazards: [],
+    lives: 3,
+    invuln: 0,
     keys: { left: false, right: false, up: false, down: false },
     dragging: false,
     lastPointerX: 0,
@@ -140,6 +143,9 @@
     state.targets = [];
     state.pings = [];
     state.popups = [];
+    state.hazards = [];
+    state.lives = 3;
+    state.invuln = 0;
     state.flash = 0;
     state.activity = 0;
     state.explorer.x = 0;
@@ -315,6 +321,7 @@
       // Advance to harder Level 2 with a tighter countdown and shifting platforms
       state.level = 2;
       state.timeLeft = 40;
+      spawnHazards();
       state.popups.push({
         x: viewport.cx,
         y: viewport.cy - 40,
@@ -332,9 +339,32 @@
     updateHud();
   }
 
+  function spawnHazards() {
+    state.hazards = [
+      { x: -0.5, y: 0.25, vx: 0.42, radius: 10, phase: 0 },
+      { x: 0.45, y: 0.58, vx: -0.38, radius: 10, phase: 1.8 },
+    ];
+  }
+
+  function getHazardRect(h) {
+    const mainPlat = getPlatforms()[3];
+    const maxY = Math.max(80, viewport.radius * 0.56);
+    const cx = mainPlat.x + mainPlat.w * 0.5 + h.x * (mainPlat.w * 0.48);
+    const cy = mainPlat.y - (h.y * maxY) - h.radius;
+    return {
+      x: cx - h.radius * 0.85,
+      y: cy - h.radius * 0.85,
+      w: h.radius * 1.7,
+      h: h.radius * 1.7,
+      cx,
+      cy,
+    };
+  }
+
   function update(dt) {
     state.waveClock += dt;
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.4);
+    if (state.invuln > 0) state.invuln = Math.max(0, state.invuln - dt);
 
     if (state.running) {
       const turnSpeed = 95;
@@ -409,6 +439,38 @@
         state.popups[i].y -= 42 * dt;
         state.popups[i].alpha -= 1.2 * dt;
         if (state.popups[i].alpha <= 0) state.popups.splice(i, 1);
+      }
+
+      // Move environmental magma hazards and check fair collisions (Level 2+)
+      if (state.level >= 2) {
+        const exRect = getExplorerRect(ex.x, ex.y);
+        for (const h of state.hazards) {
+          h.x += h.vx * dt;
+          if (h.x > 0.84) {
+            h.x = 0.84;
+            h.vx = -Math.abs(h.vx);
+          } else if (h.x < -0.84) {
+            h.x = -0.84;
+            h.vx = Math.abs(h.vx);
+          }
+          h.y = 0.14 + (Math.sin(state.waveClock * 2.2 + h.phase) * 0.5 + 0.5) * 0.5;
+
+          if (state.invuln <= 0 && rectsOverlap(exRect, getHazardRect(h))) {
+            state.lives -= 1;
+            state.invuln = 1.4; // Fair brief invulnerability window after hit
+            state.flash = 0.5;
+            state.popups.push({
+              x: exRect.x + exRect.w * 0.5,
+              y: exRect.y - 12,
+              text: "-1 LIFE",
+              alpha: 1.1,
+            });
+            if (state.lives <= 0) {
+              endGame();
+              return;
+            }
+          }
+        }
       }
 
       for (const e of state.embers) {
@@ -647,6 +709,30 @@
       ctx.fillText("[E] Collect", sx, sy - sr * 2.9 + 12.5);
     }
 
+    // Draw moving environmental magma hazards (Level 2+)
+    if (state.level >= 2) {
+      for (const h of state.hazards) {
+        const hr = getHazardRect(h);
+        const glow = ctx.createRadialGradient(hr.cx, hr.cy, 2, hr.cx, hr.cy, h.radius * 2.1);
+        glow.addColorStop(0, "rgba(255, 210, 90, 0.9)");
+        glow.addColorStop(0.5, "rgba(255, 72, 18, 0.6)");
+        glow.addColorStop(1, "rgba(255, 40, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(hr.cx, hr.cy, h.radius * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#3a140d";
+        ctx.beginPath();
+        ctx.arc(hr.cx, hr.cy, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#ff8533";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
     // Draw visible explorer character standing on the main lower walking platform
     const mainPlat = platforms[3];
     const ex = state.explorer;
@@ -656,6 +742,9 @@
     const legSwing = ex.grounded && Math.abs(ex.vx) > 0.01 ? Math.sin(ex.stride) * 5 : 0;
 
     ctx.save();
+    if (state.invuln > 0 && Math.floor(state.invuln * 10) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
     ctx.translate(exX, exFootY - bob);
     ctx.scale(ex.facing, 1);
 
@@ -822,6 +911,20 @@
       ctx.stroke();
       ctx.fillStyle = state.level === 1 ? "#ffe082" : "#ff9e7d";
       ctx.fillText(text, cx, hintY + 2);
+
+      // Shield/life pips below the banner during Level 2+
+      if (state.level >= 2) {
+        const startX = cx - 22;
+        for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = i < state.lives ? "#ff6a1a" : "rgba(255, 110, 40, 0.2)";
+          ctx.beginPath();
+          ctx.arc(startX + i * 22, hintY + 20, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#ffd6a0";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
     }
 
     // Crosshair reticle
