@@ -22,7 +22,7 @@
     wave: 1,
     targets: [],
     pings: [],
-    keys: { left: false, right: false },
+    keys: { left: false, right: false, up: false, down: false },
     dragging: false,
     lastPointerX: 0,
     flash: 0,
@@ -34,6 +34,19 @@
       size: 1.2 + Math.random() * 2.2,
       drift: (Math.random() - 0.5) * 6,
     })),
+    explorer: {
+      x: 0,        // normalized horizontal position within chamber (-0.88..0.88)
+      y: 0,        // vertical height offset above main platform (0..115)
+      vx: 0,
+      vy: 0,
+      speed: 1.15, // normalized horizontal units per second
+      vSpeed: 150, // vertical pixels per second
+      facing: 1,   // 1 = right, -1 = left
+      grounded: true,
+      stride: 0,
+      width: 20,
+      height: 34,
+    },
   };
 
   const viewport = {
@@ -113,6 +126,13 @@
     state.targets = [];
     state.pings = [];
     state.flash = 0;
+    state.explorer.x = 0;
+    state.explorer.y = 0;
+    state.explorer.vx = 0;
+    state.explorer.vy = 0;
+    state.explorer.facing = 1;
+    state.explorer.grounded = true;
+    state.explorer.stride = 0;
     ensureTargets();
     updateHud();
     overlay.classList.add("hidden");
@@ -176,6 +196,26 @@
       const turnSpeed = 95;
       if (state.keys.left) state.heading = wrapAngle(state.heading - turnSpeed * dt);
       if (state.keys.right) state.heading = wrapAngle(state.heading + turnSpeed * dt);
+
+      // Update explorer character 4-way movement clamped to game boundaries
+      const ex = state.explorer;
+      const moveX = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+      const moveY = (state.keys.up ? 1 : 0) - (state.keys.down ? 1 : 0);
+
+      ex.vx = moveX * ex.speed;
+      ex.vy = moveY * ex.vSpeed;
+
+      if (moveX !== 0) ex.facing = moveX;
+      if (moveX !== 0 || moveY !== 0) {
+        ex.stride += dt * 10;
+      } else {
+        ex.stride = 0;
+      }
+
+      const maxY = Math.max(80, viewport.radius * 0.56);
+      ex.x = Math.max(-0.88, Math.min(0.88, ex.x + ex.vx * dt));
+      ex.y = Math.max(0, Math.min(maxY, ex.y + ex.vy * dt));
+      ex.grounded = ex.y <= 0.5;
 
       state.timeLeft -= dt;
       if (state.timeLeft <= 0) {
@@ -394,6 +434,84 @@
       ctx.stroke();
     }
 
+    // Draw visible explorer character standing on the main lower walking platform
+    const mainPlat = platforms[3];
+    const ex = state.explorer;
+    const exX = mainPlat.x + mainPlat.w * 0.5 + ex.x * (mainPlat.w * 0.48);
+    const exFootY = mainPlat.y - ex.y;
+    const bob = ex.grounded && Math.abs(ex.vx) > 0.01 ? Math.abs(Math.sin(ex.stride)) * 3 : 0;
+    const legSwing = ex.grounded && Math.abs(ex.vx) > 0.01 ? Math.sin(ex.stride) * 5 : 0;
+
+    ctx.save();
+    ctx.translate(exX, exFootY - bob);
+    ctx.scale(ex.facing, 1);
+
+    // Subtle ground shadow when close to platform
+    if (ex.y < 30) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, ex.y + bob + 2, 11, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Headlamp glow beam
+    const beamGrad = ctx.createLinearGradient(6, -28, 44, -22);
+    beamGrad.addColorStop(0, "rgba(255, 224, 130, 0.38)");
+    beamGrad.addColorStop(1, "rgba(255, 190, 90, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(6, -29);
+    ctx.lineTo(44, -40);
+    ctx.lineTo(44, -14);
+    ctx.lineTo(6, -25);
+    ctx.closePath();
+    ctx.fill();
+
+    // Backpack
+    ctx.fillStyle = "#4d2f1e";
+    ctx.fillRect(-10, -23, 7, 13);
+
+    // Boots / legs
+    ctx.strokeStyle = "#2b1b14";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-2, -10);
+    ctx.lineTo(-2 + legSwing, -1);
+    ctx.moveTo(3, -10);
+    ctx.lineTo(3 - legSwing, -1);
+    ctx.stroke();
+
+    // Coat / torso
+    ctx.fillStyle = "#b85d2b";
+    ctx.beginPath();
+    ctx.roundRect(-6, -24, 12, 15, 3);
+    ctx.fill();
+
+    // Scarf / collar accent
+    ctx.fillStyle = "#ff9a3c";
+    ctx.fillRect(-6, -24, 12, 3);
+
+    // Head & explorer helmet
+    ctx.fillStyle = "#f2cfb1";
+    ctx.beginPath();
+    ctx.arc(1, -29, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#d4894a";
+    ctx.beginPath();
+    ctx.arc(0, -31, 6.2, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-7, -31.5, 15, 2.2);
+
+    // Glowing headlamp bulb
+    ctx.fillStyle = "#fff1a8";
+    ctx.beginPath();
+    ctx.arc(6.5, -31.5, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
     // Rising embers across the viewport
     for (const e of state.embers) {
       const diff = signedAngleDiff(e.angle, state.heading);
@@ -549,6 +667,11 @@
   window.addEventListener("keydown", (e) => {
     if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = true;
     if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = true;
+    if (e.code === "ArrowUp" || e.code === "KeyW") state.keys.up = true;
+    if (e.code === "ArrowDown" || e.code === "KeyS") state.keys.down = true;
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.code)) {
+      e.preventDefault();
+    }
     if (e.code === "Space" || e.code === "Enter") {
       if (state.running) {
         e.preventDefault();
@@ -560,6 +683,8 @@
   window.addEventListener("keyup", (e) => {
     if (e.code === "ArrowLeft" || e.code === "KeyA") state.keys.left = false;
     if (e.code === "ArrowRight" || e.code === "KeyD") state.keys.right = false;
+    if (e.code === "ArrowUp" || e.code === "KeyW") state.keys.up = false;
+    if (e.code === "ArrowDown" || e.code === "KeyS") state.keys.down = false;
   });
 
   canvas.addEventListener("pointerdown", (e) => {
