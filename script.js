@@ -188,6 +188,54 @@
     }
   }
 
+  function getPlatforms() {
+    const { cx, radius, horizonY } = viewport;
+    return [
+      { x: cx - radius * 0.56, y: horizonY + radius * 0.26, w: radius * 0.34, h: 18 },
+      { x: cx - radius * 0.16, y: horizonY + radius * 0.14, w: radius * 0.32, h: 18 },
+      { x: cx + radius * 0.22, y: horizonY + radius * 0.3, w: radius * 0.34, h: 18 },
+      { x: cx - radius * 0.4, y: horizonY + radius * 0.52, w: radius * 0.8, h: 20 },
+    ];
+  }
+
+  function getSolidObstacles() {
+    const { cx, cy, radius } = viewport;
+    const platforms = getPlatforms();
+    return [
+      // Left and right rocky cavern wall bounds
+      { x: cx - radius, y: cy - radius, w: radius * 0.3, h: radius * 2 },
+      { x: cx + radius * 0.7, y: cy - radius, w: radius * 0.3, h: radius * 2 },
+      // Upper cavern arch ceiling
+      { x: cx - radius, y: cy - radius, w: radius * 2, h: radius * 0.22 },
+      // Upper stone platforms as solid environment objects
+      platforms[0],
+      platforms[1],
+      platforms[2],
+    ];
+  }
+
+  function rectsOverlap(a, b) {
+    return (
+      a.x < b.x + b.w &&
+      a.x + a.w > b.x &&
+      a.y < b.y + b.h &&
+      a.y + a.h > b.y
+    );
+  }
+
+  function getExplorerRect(xNorm, yOffset) {
+    const mainPlat = getPlatforms()[3];
+    const ex = state.explorer;
+    const centerX = mainPlat.x + mainPlat.w * 0.5 + xNorm * (mainPlat.w * 0.48);
+    const footY = mainPlat.y - yOffset;
+    return {
+      x: centerX - ex.width * 0.5,
+      y: footY - ex.height,
+      w: ex.width,
+      h: ex.height,
+    };
+  }
+
   function update(dt) {
     state.waveClock += dt;
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.4);
@@ -213,8 +261,22 @@
       }
 
       const maxY = Math.max(80, viewport.radius * 0.56);
-      ex.x = Math.max(-0.88, Math.min(0.88, ex.x + ex.vx * dt));
-      ex.y = Math.max(0, Math.min(maxY, ex.y + ex.vy * dt));
+      const obstacles = getSolidObstacles();
+
+      // Resolve horizontal movement against solid environment objects
+      const nextX = Math.max(-0.88, Math.min(0.88, ex.x + ex.vx * dt));
+      const rectX = getExplorerRect(nextX, ex.y);
+      if (!obstacles.some((o) => rectsOverlap(rectX, o))) {
+        ex.x = nextX;
+      }
+
+      // Resolve vertical movement against solid environment objects
+      const nextY = Math.max(0, Math.min(maxY, ex.y + ex.vy * dt));
+      const rectY = getExplorerRect(ex.x, nextY);
+      if (!obstacles.some((o) => rectsOverlap(rectY, o))) {
+        ex.y = nextY;
+      }
+
       ex.grounded = ex.y <= 0.5;
 
       state.timeLeft -= dt;
@@ -396,12 +458,7 @@
     ctx.fill();
 
     // Safe walking stone platforms suspended above the glowing lava
-    const platforms = [
-      { x: cx - radius * 0.56, y: horizonY + radius * 0.26, w: radius * 0.34, h: 18 },
-      { x: cx - radius * 0.16, y: horizonY + radius * 0.14, w: radius * 0.32, h: 18 },
-      { x: cx + radius * 0.22, y: horizonY + radius * 0.3, w: radius * 0.34, h: 18 },
-      { x: cx - radius * 0.4, y: horizonY + radius * 0.52, w: radius * 0.8, h: 20 },
-    ];
+    const platforms = getPlatforms();
 
     for (const p of platforms) {
       // Warm lava bounce glow underneath platform
