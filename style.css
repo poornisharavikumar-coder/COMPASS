@@ -78,6 +78,29 @@ body {
   color: var(--signal);
 }
 
+.activity-chip {
+  min-width: 126px;
+}
+
+.activity-track {
+  width: 100%;
+  height: 6px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: rgba(255, 110, 40, 0.16);
+  border: 1px solid rgba(212, 137, 74, 0.3);
+  overflow: hidden;
+}
+
+.activity-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff9a3c 0%, #ff471a 70%, #ff1e00 100%);
+  box-shadow: 0 0 8px rgba(255, 90, 31, 0.7);
+  transition: width 0.15s linear;
+}
+
 .overlay {
   position: absolute;
   inset: 0;

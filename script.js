@@ -6,6 +6,8 @@
   const scoreValue = document.getElementById("scoreValue");
   const timeValue = document.getElementById("timeValue");
   const waveValue = document.getElementById("waveValue");
+  const activityValue = document.getElementById("activityValue");
+  const activityFill = document.getElementById("activityFill");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
@@ -27,6 +29,7 @@
     lastPointerX: 0,
     flash: 0,
     waveClock: 0,
+    activity: 0, // 0..100 volcanic activity meter
     embers: Array.from({ length: 34 }, () => ({
       angle: Math.random() * 360,
       y: Math.random(),
@@ -133,6 +136,7 @@
     state.targets = [];
     state.pings = [];
     state.flash = 0;
+    state.activity = 0;
     state.explorer.x = 0;
     state.explorer.y = 0;
     state.explorer.vx = 0;
@@ -161,6 +165,9 @@
     scoreValue.textContent = String(state.score);
     timeValue.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
     waveValue.textContent = String(state.wave);
+    const pct = Math.round(state.activity);
+    activityValue.textContent = `${pct}%`;
+    activityFill.style.width = `${pct}%`;
   }
 
   function triggerPing() {
@@ -332,6 +339,8 @@
       ex.grounded = ex.y <= 0.5;
 
       state.timeLeft -= dt;
+      // Gradually build volcanic activity during gameplay (slightly faster on higher waves)
+      state.activity = Math.min(100, state.activity + (1.6 + (state.wave - 1) * 0.35) * dt);
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
         for (const e of state.embers) {
