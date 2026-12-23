@@ -307,6 +307,93 @@
       ctx.stroke();
     }
 
+    // Volcanic chamber: rocky side walls and stalactite ceiling
+    const wallColor = "#160a09";
+    const wallEdge = "rgba(255, 118, 42, 0.28)";
+
+    ctx.fillStyle = wallColor;
+    // Left rocky wall
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy - radius);
+    ctx.lineTo(cx - radius * 0.72, cy - radius);
+    ctx.lineTo(cx - radius * 0.8, cy - radius * 0.45);
+    ctx.lineTo(cx - radius * 0.68, cy - radius * 0.1);
+    ctx.lineTo(cx - radius * 0.78, cy + radius * 0.22);
+    ctx.lineTo(cx - radius * 0.64, cy + radius * 0.55);
+    ctx.lineTo(cx - radius * 0.74, cy + radius);
+    ctx.lineTo(cx - radius, cy + radius);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = wallEdge;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Right rocky wall
+    ctx.beginPath();
+    ctx.moveTo(cx + radius, cy - radius);
+    ctx.lineTo(cx + radius * 0.72, cy - radius);
+    ctx.lineTo(cx + radius * 0.82, cy - radius * 0.4);
+    ctx.lineTo(cx + radius * 0.69, cy - radius * 0.06);
+    ctx.lineTo(cx + radius * 0.8, cy + radius * 0.26);
+    ctx.lineTo(cx + radius * 0.66, cy + radius * 0.58);
+    ctx.lineTo(cx + radius * 0.76, cy + radius);
+    ctx.lineTo(cx + radius, cy + radius);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Upper cavern arch with jagged rocks
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy - radius);
+    ctx.lineTo(cx + radius, cy - radius);
+    ctx.lineTo(cx + radius * 0.78, cy - radius * 0.74);
+    ctx.lineTo(cx + radius * 0.48, cy - radius * 0.86);
+    ctx.lineTo(cx + radius * 0.2, cy - radius * 0.78);
+    ctx.lineTo(cx - radius * 0.08, cy - radius * 0.88);
+    ctx.lineTo(cx - radius * 0.36, cy - radius * 0.77);
+    ctx.lineTo(cx - radius * 0.68, cy - radius * 0.85);
+    ctx.closePath();
+    ctx.fill();
+
+    // Safe walking stone platforms suspended above the glowing lava
+    const platforms = [
+      { x: cx - radius * 0.56, y: horizonY + radius * 0.26, w: radius * 0.34, h: 18 },
+      { x: cx - radius * 0.16, y: horizonY + radius * 0.14, w: radius * 0.32, h: 18 },
+      { x: cx + radius * 0.22, y: horizonY + radius * 0.3, w: radius * 0.34, h: 18 },
+      { x: cx - radius * 0.4, y: horizonY + radius * 0.52, w: radius * 0.8, h: 20 },
+    ];
+
+    for (const p of platforms) {
+      // Warm lava bounce glow underneath platform
+      const glowGrad = ctx.createLinearGradient(0, p.y + p.h, 0, p.y + p.h + 18);
+      glowGrad.addColorStop(0, "rgba(255, 110, 32, 0.45)");
+      glowGrad.addColorStop(1, "rgba(255, 70, 0, 0)");
+      ctx.fillStyle = glowGrad;
+      ctx.fillRect(p.x + 6, p.y + p.h, p.w - 12, 18);
+
+      // Rocky platform underside
+      ctx.fillStyle = "#2b1613";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + p.w, p.y);
+      ctx.lineTo(p.x + p.w - 10, p.y + p.h + 6);
+      ctx.lineTo(p.x + p.w * 0.68, p.y + p.h + 2);
+      ctx.lineTo(p.x + p.w * 0.32, p.y + p.h + 7);
+      ctx.lineTo(p.x + 12, p.y + p.h + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Safe walkable top ledge highlight
+      ctx.fillStyle = "#5c4033";
+      ctx.fillRect(p.x, p.y, p.w, 6);
+      ctx.strokeStyle = "#d4894a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 2, p.y + 1);
+      ctx.lineTo(p.x + p.w - 2, p.y + 1);
+      ctx.stroke();
+    }
+
     // Rising embers across the viewport
     for (const e of state.embers) {
       const diff = signedAngleDiff(e.angle, state.heading);
