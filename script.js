@@ -6,6 +6,7 @@
   const scoreValue = document.getElementById("scoreValue");
   const timeValue = document.getElementById("timeValue");
   const waveValue = document.getElementById("waveValue");
+  const sampleValue = document.getElementById("sampleValue");
   const activityValue = document.getElementById("activityValue");
   const activityFill = document.getElementById("activityFill");
   const overlay = document.getElementById("overlay");
@@ -170,6 +171,9 @@
     const rem = secs % 60;
     timeValue.textContent = `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
     timeValue.classList.toggle("urgent", state.running && secs <= 10);
+    const near = state.running && isNearSample();
+    sampleValue.textContent = `${state.sample.collectedCount} • ${near ? "PRESS E" : "SEEKING"}`;
+    sampleValue.classList.toggle("ready", near);
     waveValue.textContent = String(state.wave);
     const pct = Math.round(state.activity);
     activityValue.textContent = `${pct}%`;

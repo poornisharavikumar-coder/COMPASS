@@ -87,6 +87,15 @@ body {
   min-width: 126px;
 }
 
+.sample-chip {
+  min-width: 132px;
+}
+
+.hud-chip .value.ready {
+  color: #ffe082;
+  text-shadow: 0 0 8px rgba(255, 224, 130, 0.7);
+}
+
 .activity-track {
   width: 100%;
   height: 6px;
