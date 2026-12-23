@@ -23,6 +23,7 @@
     score: 0,
     timeLeft: GAME_DURATION,
     wave: 1,
+    level: 1,
     targets: [],
     pings: [],
     popups: [],
@@ -135,6 +136,7 @@
     state.score = 0;
     state.timeLeft = GAME_DURATION;
     state.wave = 1;
+    state.level = 1;
     state.targets = [];
     state.pings = [];
     state.popups = [];
@@ -218,10 +220,15 @@
 
   function getPlatforms() {
     const { cx, radius, horizonY } = viewport;
+    const shifting = state.level >= 2;
+    const t = state.waveClock;
+    const shiftX1 = shifting ? Math.sin(t * 1.4) * radius * 0.1 : 0;
+    const shiftY2 = shifting ? Math.sin(t * 1.8 + 1.2) * radius * 0.08 : 0;
+    const shiftX3 = shifting ? Math.cos(t * 1.5 + 0.6) * radius * 0.1 : 0;
     return [
-      { x: cx - radius * 0.56, y: horizonY + radius * 0.26, w: radius * 0.34, h: 18 },
-      { x: cx - radius * 0.16, y: horizonY + radius * 0.14, w: radius * 0.32, h: 18 },
-      { x: cx + radius * 0.22, y: horizonY + radius * 0.3, w: radius * 0.34, h: 18 },
+      { x: cx - radius * 0.56 + shiftX1, y: horizonY + radius * 0.26, w: radius * 0.34, h: 18 },
+      { x: cx - radius * 0.16, y: horizonY + radius * 0.14 + shiftY2, w: radius * 0.32, h: 18 },
+      { x: cx + radius * 0.22 + shiftX3, y: horizonY + radius * 0.3, w: radius * 0.34, h: 18 },
       { x: cx - radius * 0.4, y: horizonY + radius * 0.52, w: radius * 0.8, h: 20 },
     ];
   }
@@ -304,6 +311,17 @@
     state.sample.collectedCount += 1;
     state.flash = 0.42;
     state.wave = 1 + Math.floor(state.score / 500);
+    if (state.level === 1) {
+      // Advance to harder Level 2 with a tighter countdown and shifting platforms
+      state.level = 2;
+      state.timeLeft = 40;
+      state.popups.push({
+        x: viewport.cx,
+        y: viewport.cy - 40,
+        text: "LEVEL 2!",
+        alpha: 1.2,
+      });
+    }
     state.popups.push({
       x: sampleRect.cx,
       y: sampleRect.cy - 18,
@@ -358,8 +376,8 @@
       ex.grounded = ex.y <= 0.5;
 
       state.timeLeft -= dt;
-      // Gradually build volcanic activity (gentle pace on easy Level 1)
-      const activityRate = state.sample.collectedCount === 0 ? 0.8 : 1.6 + (state.wave - 1) * 0.35;
+      // Gradually build volcanic activity (gentle on Level 1, faster on Level 2+)
+      const activityRate = state.level === 1 ? 0.8 : 2.4 + (state.wave - 1) * 0.35;
       state.activity = Math.min(100, state.activity + activityRate * dt);
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
@@ -786,20 +804,23 @@
       ctx.fillText(pop.text, pop.x, pop.y);
     }
 
-    // Easy Level 1 objective hint inside the safe room
-    if (state.running && state.sample.collectedCount === 0) {
+    // Level objective banner inside the chamber
+    if (state.running) {
       const hintY = cy - radius + 62;
-      const text = "LEVEL 1 • SAFE ROOM: Collect the glowing sample [E]";
+      const text = state.level === 1
+        ? "LEVEL 1 • SAFE ROOM: Collect the glowing sample [E]"
+        : "LEVEL 2 • SHIFTING CHAMBER: Collect samples before time runs out!";
+      const boxW = state.level === 1 ? 356 : 420;
       ctx.font = "bold 11px Consolas, monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(18, 7, 6, 0.78)";
       ctx.beginPath();
-      ctx.roundRect(cx - 178, hintY - 12, 356, 20, 5);
+      ctx.roundRect(cx - boxW / 2, hintY - 12, boxW, 20, 5);
       ctx.fill();
-      ctx.strokeStyle = "rgba(255, 154, 60, 0.55)";
+      ctx.strokeStyle = state.level === 1 ? "rgba(255, 154, 60, 0.55)" : "rgba(255, 77, 46, 0.75)";
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = "#ffe082";
+      ctx.fillStyle = state.level === 1 ? "#ffe082" : "#ff9e7d";
       ctx.fillText(text, cx, hintY + 2);
     }
 
