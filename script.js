@@ -36,18 +36,34 @@
     })),
   };
 
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
+  const viewport = {
+    width: 0,
+    height: 0,
+    dpr: 1,
+    cx: 0,
+    cy: 0,
+    radius: 0,
+    horizonY: 0,
+  };
   let lastTime = 0;
+  let rafId = 0;
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const shell = canvas.parentElement || document.documentElement;
+    const rect = shell.getBoundingClientRect();
+    viewport.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewport.width = Math.max(1, Math.floor(rect.width || window.innerWidth));
+    viewport.height = Math.max(1, Math.floor(rect.height || window.innerHeight));
+    viewport.cx = viewport.width / 2;
+    viewport.cy = viewport.height / 2;
+    viewport.radius = Math.max(80, Math.min(viewport.width, viewport.height) * 0.43);
+    viewport.horizonY = viewport.cy + viewport.radius * 0.04;
+
+    canvas.width = Math.floor(viewport.width * viewport.dpr);
+    canvas.height = Math.floor(viewport.height * viewport.dpr);
+    canvas.style.width = `${viewport.width}px`;
+    canvas.style.height = `${viewport.height}px`;
+    ctx.setTransform(viewport.dpr, 0, 0, viewport.dpr, 0, 0);
   }
 
   function wrapAngle(deg) {
@@ -202,10 +218,7 @@
   }
 
   function drawScene() {
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = Math.min(width, height) * 0.43;
-    const horizonY = cy + radius * 0.04;
+    const { width, height, cx, cy, radius, horizonY } = viewport;
 
     ctx.clearRect(0, 0, width, height);
 
@@ -422,11 +435,25 @@
   }
 
   function loop(timestamp) {
-    const dt = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
     lastTime = timestamp;
     update(dt);
     drawScene();
-    requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function initRenderer() {
+    resize();
+    if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
+      const observer = new ResizeObserver(resize);
+      observer.observe(canvas.parentElement);
+    }
+    ensureTargets();
+    updateHud();
+    if (rafId) cancelAnimationFrame(rafId);
+    lastTime = 0;
+    rafId = requestAnimationFrame(loop);
   }
 
   // Input handlers
@@ -468,8 +495,5 @@
 
   startBtn.addEventListener("click", resetGame);
 
-  resize();
-  ensureTargets();
-  updateHud();
-  requestAnimationFrame(loop);
+  initRenderer();
 })();
