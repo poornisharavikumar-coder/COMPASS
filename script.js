@@ -164,11 +164,22 @@
     overlay.classList.add("hidden");
   }
 
-  function endGame() {
+  function endGame(reason = "time") {
     state.running = false;
-    overlayTitle.textContent = "Watch Complete";
-    overlayDesc.textContent = `Final score: ${state.score} points across wave ${state.wave}. Ready for another sweep?`;
+    overlayTitle.textContent = reason === "lives" ? "Expedition Lost" : "Watch Complete";
+    overlayDesc.textContent = `Final score: ${state.score} points • Samples retrieved: ${state.sample.collectedCount}. Ready for another sweep?`;
     startBtn.textContent = "Restart Periscope";
+    overlay.classList.remove("hidden");
+  }
+
+  function winGame() {
+    state.running = false;
+    const timeBonus = Math.max(0, Math.ceil(state.timeLeft)) * 10;
+    state.score += timeBonus;
+    updateHud();
+    overlayTitle.textContent = "Mission Complete!";
+    overlayDesc.textContent = `You retrieved all ${state.sample.collectedCount} volcanic samples! Time bonus: +${timeBonus} • Final score: ${state.score}.`;
+    startBtn.textContent = "Play Again";
     overlay.classList.remove("hidden");
   }
 
@@ -328,6 +339,10 @@
         text: "LEVEL 2!",
         alpha: 1.2,
       });
+    } else if (state.sample.collectedCount >= 2) {
+      // Clear victory condition once the Level 2 sample is retrieved
+      winGame();
+      return;
     }
     state.popups.push({
       x: sampleRect.cx,
@@ -466,7 +481,7 @@
               alpha: 1.1,
             });
             if (state.lives <= 0) {
-              endGame();
+              endGame("lives");
               return;
             }
           }
