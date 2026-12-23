@@ -166,7 +166,13 @@
 
   function endGame(reason = "time") {
     state.running = false;
-    overlayTitle.textContent = reason === "lives" ? "Expedition Lost" : "Watch Complete";
+    if (reason === "eruption") {
+      overlayTitle.textContent = "Volcanic Eruption!";
+    } else if (reason === "lives") {
+      overlayTitle.textContent = "Expedition Lost";
+    } else {
+      overlayTitle.textContent = "Time Expired!";
+    }
     overlayDesc.textContent = `Final score: ${state.score} points • Samples retrieved: ${state.sample.collectedCount}. Ready for another sweep?`;
     startBtn.textContent = "Restart Periscope";
     overlay.classList.remove("hidden");
@@ -424,9 +430,19 @@
       // Gradually build volcanic activity (gentle on Level 1, faster on Level 2+)
       const activityRate = state.level === 1 ? 0.8 : 2.4 + (state.wave - 1) * 0.35;
       state.activity = Math.min(100, state.activity + activityRate * dt);
+      if (state.activity >= 100) {
+        updateHud();
+        endGame("eruption");
+        return;
+      }
       if (state.timeLeft <= 0) {
         state.timeLeft = 0;
-        for (const e of state.embers) {
+        updateHud();
+        endGame("time");
+        return;
+      }
+
+      for (const e of state.embers) {
         e.y -= e.speed * dt;
         e.angle = wrapAngle(e.angle + e.drift * dt);
         if (e.y < 0) {
@@ -434,10 +450,6 @@
           e.angle = Math.random() * 360;
         }
       }
-
-      updateHud();
-        endGame();
-        return;
       }
 
       for (const t of state.targets) {
