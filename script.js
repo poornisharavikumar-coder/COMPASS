@@ -13,6 +13,7 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const startBtn = document.getElementById("startBtn");
+  const restartBtn = document.getElementById("restartBtn");
 
   const FOV = 100; // degrees visible across the periscope lens
   const GAME_DURATION = 60;
@@ -1080,6 +1081,7 @@
   });
 
   startBtn.addEventListener("click", resetGame);
+  restartBtn.addEventListener("click", resetGame);
 
   initRenderer();
 })();
