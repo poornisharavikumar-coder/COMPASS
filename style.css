@@ -78,6 +78,11 @@ body {
   color: var(--signal);
 }
 
+.hud-chip .value.urgent {
+  color: #ff4d2e;
+  text-shadow: 0 0 10px rgba(255, 77, 46, 0.75);
+}
+
 .activity-chip {
   min-width: 126px;
 }

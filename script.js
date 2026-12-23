@@ -24,6 +24,7 @@
     wave: 1,
     targets: [],
     pings: [],
+    popups: [],
     keys: { left: false, right: false, up: false, down: false },
     dragging: false,
     lastPointerX: 0,
@@ -135,6 +136,7 @@
     state.wave = 1;
     state.targets = [];
     state.pings = [];
+    state.popups = [];
     state.flash = 0;
     state.activity = 0;
     state.explorer.x = 0;
@@ -163,7 +165,11 @@
     const h = Math.round(wrapAngle(state.heading)) % 360;
     headingValue.textContent = `${String(h).padStart(3, "0")}° ${cardinalFor(h)}`;
     scoreValue.textContent = String(state.score);
-    timeValue.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    const secs = Math.max(0, Math.ceil(state.timeLeft));
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    timeValue.textContent = `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    timeValue.classList.toggle("urgent", state.running && secs <= 10);
     waveValue.textContent = String(state.wave);
     const pct = Math.round(state.activity);
     activityValue.textContent = `${pct}%`;
@@ -287,10 +293,17 @@
 
   function collectSample() {
     if (!state.running || !isNearSample()) return;
+    const sampleRect = getSampleRect();
     state.score += state.sample.points;
     state.sample.collectedCount += 1;
     state.flash = 0.42;
     state.wave = 1 + Math.floor(state.score / 500);
+    state.popups.push({
+      x: sampleRect.cx,
+      y: sampleRect.cy - 18,
+      text: `+${state.sample.points}`,
+      alpha: 1,
+    });
     spawnSample();
     updateHud();
   }
@@ -365,6 +378,12 @@
         state.pings[i].r += 260 * dt;
         state.pings[i].alpha -= 1.8 * dt;
         if (state.pings[i].alpha <= 0) state.pings.splice(i, 1);
+      }
+
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        state.popups[i].y -= 42 * dt;
+        state.popups[i].alpha -= 1.2 * dt;
+        if (state.popups[i].alpha <= 0) state.popups.splice(i, 1);
       }
 
       for (const e of state.embers) {
@@ -750,6 +769,14 @@
     if (state.flash > 0) {
       ctx.fillStyle = `rgba(255, 140, 50, ${state.flash * 0.25})`;
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
+
+    // Floating score popups
+    for (const pop of state.popups) {
+      ctx.font = "bold 16px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = `rgba(255, 224, 130, ${Math.max(0, pop.alpha)})`;
+      ctx.fillText(pop.text, pop.x, pop.y);
     }
 
     // Crosshair reticle
